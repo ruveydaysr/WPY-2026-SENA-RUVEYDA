@@ -7,26 +7,20 @@ $id = (int) $_SESSION["kullanici_id"];
 // Müşterinin adı
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT adsoyad FROM kullanicilar WHERE id = ?"
+    "CALL hesap_adi(?)"
 );
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
 mysqli_stmt_bind_result($sorgu, $adsoyad);
 mysqli_stmt_fetch($sorgu);
-mysqli_stmt_close($sorgu);
+mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
+    mysqli_stmt_close($sorgu);
 
 // Müşterinin servis sayıları
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*),
-            COALESCE(SUM(durum = 'Bekliyor'), 0),
-            COALESCE(SUM(durum IN (
-                'İnceleniyor', 'İşlemde', 'Parça Bekliyor'
-            )), 0),
-            COALESCE(SUM(durum IN (
-                'Tamamlandı', 'Teslim Edildi'
-            )), 0)
-     FROM servisler WHERE kullanici_id = ?"
+    "CALL musteri_servis_ozeti(?)"
 );
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
@@ -34,7 +28,9 @@ mysqli_stmt_bind_result(
     $sorgu, $toplam, $bekleyen, $devam_eden, $tamamlanan
 );
 mysqli_stmt_fetch($sorgu);
-mysqli_stmt_close($sorgu);
+mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
+    mysqli_stmt_close($sorgu);
 
 $sayaclar = [
     "Toplam Servis" => $toplam,

@@ -1,16 +1,9 @@
-
 <?php
-session_start();
-require_once("../baglanti.php");
+require_once(__DIR__ . "/../yetki-kontrol.php");
+yetkiKontrol(["teknisyen", "teknik"]);
+require_once(__DIR__ . "/../baglanti.php");
 
-// Yalnızca teknisyen ve admin erişebilir
-if (
-    !isset($_SESSION["kullanici_id"]) ||
-    !in_array($_SESSION["rol"] ?? "", ["teknisyen", "admin"], true)
-) {
-    http_response_code(403);
-    exit("Bu sayfaya erişim yetkiniz yok.");
-}
+
 
  // Her sayfada 5 servis gösterilecek
 $limit = 5;
@@ -22,39 +15,27 @@ $teknisyen_id = (int) $_SESSION["kullanici_id"];
 // Teknisyene atanmış toplam servis sayısını bul
 $sayac = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) FROM servisler WHERE teknisyen_id = ?"
+    "CALL teknisyen_atanan_servis_sayisi(?)"
 );
 mysqli_stmt_bind_param($sayac, "i", $teknisyen_id);
 mysqli_stmt_execute($sayac);
 mysqli_stmt_bind_result($sayac, $toplam_servis);
 mysqli_stmt_fetch($sayac);
-mysqli_stmt_close($sayac);
+mysqli_stmt_free_result($sayac);
+    while (mysqli_stmt_more_results($sayac) && mysqli_stmt_next_result($sayac)) { mysqli_stmt_free_result($sayac); }
+    mysqli_stmt_close($sayac);
 
 $toplam_sayfa = max(1, (int) ceil($toplam_servis / $limit));
 $sayfa = min($sayfa, $toplam_sayfa);
 $baslangic = ($sayfa - 1) * $limit;
 
 // Sadece seçilen sayfadaki servisleri getir
-$sql = "SELECT
-            servisler.id,
-            kullanicilar.adsoyad,
-            servisler.cihaz,
-            servisler.marka,
-            servisler.model,
-            servisler.ariza,
-            servisler.durum,
-            servisler.tarih
-        FROM servisler
-        INNER JOIN kullanicilar
-            ON servisler.kullanici_id = kullanicilar.id
-        WHERE servisler.teknisyen_id = ?
-        ORDER BY servisler.id DESC
-        LIMIT ? OFFSET ?";
+$sql = "CALL teknisyen_atanan_servis_listesi(?, ?, ?)";
 
 $stmt = mysqli_prepare($baglanti, $sql);
 mysqli_stmt_bind_param($stmt, "iii", $teknisyen_id, $limit, $baslangic);
 mysqli_stmt_execute($stmt);
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 
 ?>
 <!DOCTYPE html>

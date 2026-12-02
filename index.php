@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -11,19 +10,9 @@ mysqli_set_charset($baglanti, "utf8mb4");
 
 $onayliYorumlar = [];
 
-$yorumSonuc = mysqli_query(
+$yorumSonuc = yordamSorgula(
     $baglanti,
-    "SELECT
-        y.puan,
-        y.yorum,
-        y.tarih,
-        k.adsoyad
-     FROM musteri_yorumlari AS y
-     INNER JOIN kullanicilar AS k
-        ON k.id = y.kullanici_id
-     WHERE y.durum = 'Onaylandı'
-     ORDER BY y.tarih DESC, y.id DESC
-     LIMIT 6"
+    "CALL vitrin_yorumlari()"
 );
 
 while ($satir = mysqli_fetch_assoc($yorumSonuc)) {

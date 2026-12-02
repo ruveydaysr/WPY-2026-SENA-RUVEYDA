@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -21,14 +20,16 @@ $sayfa = max(1, $sayfa ?: 1);
 // Müşterinin toplam servis sayısı
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) FROM servisler WHERE kullanici_id = ?"
+    "CALL musteri_servis_sayisi(?)"
 );
 
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
 mysqli_stmt_bind_result($sorgu, $toplam);
 mysqli_stmt_fetch($sorgu);
-mysqli_stmt_close($sorgu);
+mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
+    mysqli_stmt_close($sorgu);
 
 $son_sayfa = max(1, (int) ceil($toplam / $limit));
 $sayfa = min($sayfa, $son_sayfa);
@@ -38,32 +39,7 @@ $baslangic = ($sayfa - 1) * $limit;
 // Şube ve teknisyen bilgileri de getiriliyor.
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT
-        s.id,
-        s.cihaz,
-        s.marka,
-        s.model,
-        s.ariza,
-        s.durum,
-        s.tarih,
-        s.hizmet_turu,
-        s.il,
-        s.servis_noktasi_id,
-        s.teslim_durumu,
-        s.tahmini_ucret,
-        s.ucret_onay_durumu,
-        sn.sube_adi,
-        sn.ilce AS sube_ilce,
-        sn.adres AS sube_adres,
-        t.adsoyad AS teknisyen_adi
-     FROM servisler AS s
-     LEFT JOIN servis_noktalari AS sn
-        ON sn.id = s.servis_noktasi_id
-     LEFT JOIN kullanicilar AS t
-        ON t.id = s.teknisyen_id
-     WHERE s.kullanici_id = ?
-     ORDER BY s.id DESC
-     LIMIT ? OFFSET ?"
+    "CALL musteri_servislerini_listele(?, ?, ?)"
 );
 
 mysqli_stmt_bind_param(
@@ -75,7 +51,7 @@ mysqli_stmt_bind_param(
 );
 
 mysqli_stmt_execute($sorgu);
-$sonuc = mysqli_stmt_get_result($sorgu);
+$sonuc = yordamSonucu($sorgu);
 ?>
 
 <!DOCTYPE html>

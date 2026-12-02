@@ -1,4 +1,3 @@
-
 <?php
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -118,12 +117,7 @@ if ($mesaj === "") {
 
             $subeSorgu = mysqli_prepare(
                 $baglanti,
-                "SELECT id
-                 FROM servis_noktalari
-                 WHERE id = ?
-                   AND il = ?
-                   AND durum = 'Aktif'
-                 LIMIT 1"
+                "CALL aktif_sube_dogrula(?, ?)"
             );
 
             mysqli_stmt_bind_param(
@@ -154,19 +148,7 @@ if ($mesaj === "") {
         // Elden teslimde seçilen il ve şube kaydedilir.
         $sorgu = mysqli_prepare(
             $baglanti,
-            "INSERT INTO servisler
-            (
-                kullanici_id,
-                hizmet_turu,
-                il,
-                servis_noktasi_id,
-                cihaz,
-                marka,
-                model,
-                ariza,
-                durum
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Bekliyor')"
+            "CALL servis_talebi_ekle(?, ?, ?, ?, ?, ?, ?, ?)"
         );
 
         mysqli_stmt_bind_param(

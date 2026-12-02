@@ -1,22 +1,11 @@
-
 <?php
-session_start();
-require_once("../baglanti.php");
+require_once(__DIR__ . "/../yetki-kontrol.php");
+yetkiKontrol(["teknisyen", "teknik"]);
+require_once(__DIR__ . "/../baglanti.php");
 
 mysqli_set_charset($baglanti, "utf8mb4");
 
-// Teknisyen yetkisi kontrolü
-if (
-    !isset($_SESSION["kullanici_id"]) ||
-    !in_array(
-        $_SESSION["rol"] ?? "",
-        ["teknisyen", "admin"],
-        true
-    )
-) {
-    header("Location: ../giris.php");
-    exit();
-}
+
 
 function guvenli($deger) {
     return htmlspecialchars(
@@ -31,15 +20,13 @@ $teknisyen_id = (int)$_SESSION["kullanici_id"];
 // Teknisyene atanan toplam servis sayısı
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM servisler
-     WHERE teknisyen_id = ?"
+    "CALL teknisyen_panel_atanan(?)"
 );
 
 mysqli_stmt_bind_param($stmt, "i", $teknisyen_id);
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $toplam_servis = (int)mysqli_fetch_assoc($sonuc)["toplam"];
 
 mysqli_stmt_close($stmt);
@@ -47,20 +34,13 @@ mysqli_stmt_close($stmt);
 // Devam eden servis sayısı
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM servisler
-     WHERE teknisyen_id = ?
-       AND durum IN (
-           'İnceleniyor',
-           'İşlemde',
-           'Parça Bekliyor'
-       )"
+    "CALL teknisyen_panel_devam_eden(?)"
 );
 
 mysqli_stmt_bind_param($stmt, "i", $teknisyen_id);
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $devam_eden = (int)mysqli_fetch_assoc($sonuc)["toplam"];
 
 mysqli_stmt_close($stmt);
@@ -68,19 +48,13 @@ mysqli_stmt_close($stmt);
 // Tamamlanan servis sayısı
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM servisler
-     WHERE teknisyen_id = ?
-       AND durum IN (
-           'Tamamlandı',
-           'Teslim Edildi'
-       )"
+    "CALL teknisyen_panel_tamamlanan(?)"
 );
 
 mysqli_stmt_bind_param($stmt, "i", $teknisyen_id);
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $tamamlanan = (int)mysqli_fetch_assoc($sonuc)["toplam"];
 
 mysqli_stmt_close($stmt);
@@ -88,16 +62,13 @@ mysqli_stmt_close($stmt);
 // Online destek sayısı
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM servisler
-     WHERE teknisyen_id = ?
-       AND hizmet_turu = 'Online'"
+    "CALL teknisyen_panel_online(?)"
 );
 
 mysqli_stmt_bind_param($stmt, "i", $teknisyen_id);
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $online_servis = (int)mysqli_fetch_assoc($sonuc)["toplam"];
 
 mysqli_stmt_close($stmt);
@@ -105,43 +76,19 @@ mysqli_stmt_close($stmt);
 // Elden teslim servis sayısı
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM servisler
-     WHERE teknisyen_id = ?
-       AND hizmet_turu = 'Elden Teslim'"
+    "CALL teknisyen_panel_subeden(?)"
 );
 
 mysqli_stmt_bind_param($stmt, "i", $teknisyen_id);
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $elden_servis = (int)mysqli_fetch_assoc($sonuc)["toplam"];
 
 mysqli_stmt_close($stmt);
 
 // Teknisyene atanan son 5 servis
-$sql = "
-    SELECT
-        s.id,
-        s.cihaz,
-        s.marka,
-        s.model,
-        s.durum,
-        s.hizmet_turu,
-        s.teslim_durumu,
-        s.il,
-        k.adsoyad,
-        sn.sube_adi,
-        sn.ilce AS sube_ilce
-    FROM servisler AS s
-    INNER JOIN kullanicilar AS k
-        ON s.kullanici_id = k.id
-    LEFT JOIN servis_noktalari AS sn
-        ON s.servis_noktasi_id = sn.id
-    WHERE s.teknisyen_id = ?
-    ORDER BY s.id DESC
-    LIMIT 5
-";
+$sql = "CALL teknisyen_son_atanan_servisler(?)";
 
 $stmt = mysqli_prepare($baglanti, $sql);
 
@@ -153,7 +100,7 @@ mysqli_stmt_bind_param(
 
 mysqli_stmt_execute($stmt);
 
-$son_servisler = mysqli_stmt_get_result($stmt);
+$son_servisler = yordamSonucu($stmt);
 ?>
 
 <!DOCTYPE html>

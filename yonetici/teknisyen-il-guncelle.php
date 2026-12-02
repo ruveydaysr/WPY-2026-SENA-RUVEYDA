@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -65,16 +64,13 @@ if (!$teknisyen_id || !in_array($il, $iller, true)) {
 
 $stmt = mysqli_prepare(
     $baglanti,
-    "UPDATE kullanicilar
-     SET il = ?
-     WHERE id = ?
-       AND rol IN ('teknisyen', 'teknik')"
+    "CALL yonetici_teknisyen_ilini_guncelle(?, ?)"
 );
 
 mysqli_stmt_bind_param($stmt, "si", $il, $teknisyen_id);
 mysqli_stmt_execute($stmt);
 
-$degisen = mysqli_stmt_affected_rows($stmt);
+$degisen = yordamEtkilenenSatir($stmt);
 mysqli_stmt_close($stmt);
 
 $_SESSION["il_mesaji"] = $degisen > 0

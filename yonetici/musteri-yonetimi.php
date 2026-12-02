@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["yonetici"]);
@@ -22,14 +21,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $sorgu = mysqli_prepare(
         $baglanti,
-        "UPDATE kullanicilar
-         SET durum = ?
-         WHERE id = ? AND rol = 'musteri'"
+        "CALL yonetici_musteri_durumunu_guncelle(?, ?)"
     );
 
     mysqli_stmt_bind_param($sorgu, "si", $yeni_durum, $id);
     mysqli_stmt_execute($sorgu);
-    $etkilenen = mysqli_stmt_affected_rows($sorgu);
+    $etkilenen = yordamEtkilenenSatir($sorgu);
     mysqli_stmt_close($sorgu);
 
     $_SESSION["musteri_mesaj"] = $etkilenen > 0
@@ -52,14 +49,11 @@ unset($_SESSION["musteri_mesaj"]);
 // Müşterileri listeleme
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT id, adsoyad, email, durum
-     FROM kullanicilar
-     WHERE rol = 'musteri'
-     ORDER BY id DESC"
+    "CALL yonetici_musteri_listesi()"
 );
 
 mysqli_stmt_execute($sorgu);
-$musteriler = mysqli_stmt_get_result($sorgu);
+$musteriler = yordamSonucu($sorgu);
 mysqli_stmt_close($sorgu);
 
 function guvenli($deger) {

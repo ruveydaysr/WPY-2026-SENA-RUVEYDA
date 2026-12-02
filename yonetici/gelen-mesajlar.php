@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -65,9 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $stmt = mysqli_prepare(
         $baglanti,
-        "UPDATE iletisim_mesajlari
-         SET durum = ?
-         WHERE id = ?"
+        "CALL iletisim_mesaji_durumunu_guncelle(?, ?)"
     );
 
     if (!$stmt) {
@@ -93,11 +90,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     exit();
 }
 
-$sql = "SELECT id, adsoyad, email, konu, mesaj, durum, tarih
-        FROM iletisim_mesajlari
-        ORDER BY tarih DESC, id DESC";
+$sql = "CALL iletisim_mesajlarini_listele()";
 
-$sonuc = mysqli_query($baglanti, $sql);
+$sonuc = yordamSorgula($baglanti, $sql);
 
 if (!$sonuc) {
     http_response_code(500);

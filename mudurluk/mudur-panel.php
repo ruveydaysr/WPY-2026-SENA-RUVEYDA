@@ -7,26 +7,20 @@ $id = (int) $_SESSION["kullanici_id"];
 // Müdürün adı
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT adsoyad FROM kullanicilar WHERE id = ?"
+    "CALL hesap_adi(?)"
 );
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
 mysqli_stmt_bind_result($sorgu, $adsoyad);
 mysqli_stmt_fetch($sorgu);
-mysqli_stmt_close($sorgu);
+mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
+    mysqli_stmt_close($sorgu);
 
 // Servis istatistikleri
-$sonuc = mysqli_query(
+$sonuc = yordamSorgula(
     $baglanti,
-    "SELECT COUNT(*) AS toplam,
-        COALESCE(SUM(durum = 'Bekliyor'), 0) AS bekleyen,
-        COALESCE(SUM(durum IN (
-            'İnceleniyor', 'İşlemde', 'Parça Bekliyor'
-        )), 0) AS devam,
-        COALESCE(SUM(durum IN (
-            'Tamamlandı', 'Teslim Edildi'
-        )), 0) AS tamamlanan
-     FROM servisler"
+    "CALL mudur_servis_ozeti()"
 );
 $sayilar = mysqli_fetch_assoc($sonuc);
 

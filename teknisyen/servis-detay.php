@@ -1,7 +1,7 @@
-
 <?php
-session_start();
-require_once("../baglanti.php");
+require_once(__DIR__ . "/../yetki-kontrol.php");
+yetkiKontrol(["teknisyen", "teknik"]);
+require_once(__DIR__ . "/../baglanti.php");
 
 mysqli_set_charset($baglanti, "utf8mb4");
 
@@ -9,18 +9,7 @@ if (empty($_SESSION["csrf_token"])) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
-// Yetki kontrolü
-if (
-    !isset($_SESSION["kullanici_id"]) ||
-    !in_array(
-        $_SESSION["rol"] ?? "",
-        ["teknisyen", "admin"],
-        true
-    )
-) {
-    http_response_code(403);
-    exit("Bu sayfaya erişim yetkiniz yok.");
-}
+
 
 function guvenli($deger) {
     return htmlspecialchars(
@@ -39,37 +28,7 @@ if (!$id || $id < 1) {
 $teknisyen_id = (int)$_SESSION["kullanici_id"];
 
 // Servis bilgileri
-$sorgu = "
-    SELECT
-        s.id,
-        s.cihaz,
-        s.marka,
-        s.model,
-        s.ariza,
-        s.durum,
-        s.hizmet_turu,
-        s.teslim_durumu,
-        s.il,
-        s.ariza_tespiti,
-        s.yapilan_islem,
-        s.kullanilan_parca,
-        s.parca_ucreti,
-        s.iscilik_ucreti,
-        s.tahmini_ucret,
-        s.ucret_onay_durumu,
-        s.ucret_onay_tarihi,
-        k.adsoyad,
-        sn.sube_adi,
-        sn.ilce AS sube_ilce,
-        sn.adres AS sube_adres
-    FROM servisler AS s
-    INNER JOIN kullanicilar AS k
-        ON s.kullanici_id = k.id
-    LEFT JOIN servis_noktalari AS sn
-        ON s.servis_noktasi_id = sn.id
-    WHERE s.id = ?
-      AND s.teknisyen_id = ?
-";
+$sorgu = "CALL teknisyen_servis_detayi(?, ?)";
 
 $stmt = mysqli_prepare($baglanti, $sorgu);
 
@@ -82,7 +41,7 @@ mysqli_stmt_bind_param(
 
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $servis = mysqli_fetch_assoc($sonuc);
 
 mysqli_stmt_close($stmt);
@@ -95,33 +54,20 @@ if (!$servis) {
 $online_mi = $servis["hizmet_turu"] === "Online";
 
 // İşlem geçmişi
-$gecmis_sql = "
-    SELECT
-        g.islem_tarihi,
-        g.islem_aciklamasi,
-        g.eski_durum,
-        g.yeni_durum,
-        k.adsoyad AS teknisyen_adi
-    FROM servis_islem_gecmisi AS g
-    INNER JOIN kullanicilar AS k
-        ON g.teknisyen_id = k.id
-    WHERE g.servis_id = ?
-    ORDER BY
-        g.islem_tarihi DESC,
-        g.id DESC
-";
+$gecmis_sql = "CALL teknik_islem_gecmisi(?, ?)";
 
 $gecmis_stmt = mysqli_prepare($baglanti, $gecmis_sql);
 
 mysqli_stmt_bind_param(
     $gecmis_stmt,
-    "i",
-    $id
+    "ii",
+    $id,
+    $teknisyen_id
 );
 
 mysqli_stmt_execute($gecmis_stmt);
 
-$gecmis_sonuc = mysqli_stmt_get_result($gecmis_stmt);
+$gecmis_sonuc = yordamSonucu($gecmis_stmt);
 ?>
 
 <!DOCTYPE html>
@@ -195,40 +141,17 @@ $gecmis_sonuc = mysqli_stmt_get_result($gecmis_stmt);
 
     <h1>Servis Detayı</h1>
 
-    <?php if (
-        isset($_GET["hata"]) &&
-        $_GET["hata"] === "ucret_onayi"
-    ): ?>
-
-<?php if (($_GET["hata"] ?? "") === "teslim_bekleniyor"): ?>
-    <div style="background:#ffe5e5; color:#a00000;
-                padding:15px; border-radius:8px; margin:15px 0;">
-        Cihaz henüz şubeye teslim alınmadı.
-        Servis işlemlerine başlayabilmek için yöneticinin
-        cihazı teslim aldığını onaylaması gerekiyor.
-    </div>
-<?php endif; ?>
-
-<?php if (($_GET["hata"] ?? "") === "online_teslim"): ?>
-    <div style="background:#ffe5e5; color:#a00000;
-                padding:15px; border-radius:8px; margin:15px 0;">
-        Online teknik destek başvuruları fiziksel olarak
-        teslim edilemez. İşlem bittiyse servis durumunu
-        "Tamamlandı" olarak seçebilirsiniz.
-    </div>
-<?php endif; ?>
-
-        <div style="
-            background-color: #ffe5e5;
-            color: #a00000;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 15px 0;
-        ">
-            Müşteri ücret teklifini onaylamadan
-            servis tamamlanamaz veya teslim edilemez.
+    <?php
+    $uyarilar = [
+        "teslim_bekleniyor" => "Cihaz henüz şubeye teslim alınmadı. Yöneticinin teslimi onaylaması gerekiyor.",
+        "online_teslim" => "Online teknik destek başvuruları fiziksel olarak teslim edilemez. İşlem bittiyse Tamamlandı durumunu seçebilirsiniz.",
+        "ucret_onayi" => "Müşteri ücret teklifini onaylamadan servis tamamlanamaz veya teslim edilemez."
+    ];
+    $hata = $_GET["hata"] ?? "";
+    if (is_string($hata) && isset($uyarilar[$hata])): ?>
+        <div role="alert" style="background:#ffe5e5;color:#a00000;padding:15px;border-radius:8px;margin:15px 0;">
+            <?= guvenli($uyarilar[$hata]) ?>
         </div>
-
     <?php endif; ?>
 
     <a href="atanan-servisler.php" class="geri-butonu">

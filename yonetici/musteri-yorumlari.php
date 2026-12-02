@@ -1,4 +1,3 @@
-
 <?php
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -45,9 +44,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $sorgu = mysqli_prepare(
         $baglanti,
-        "UPDATE musteri_yorumlari
-         SET durum = ?
-         WHERE id = ? AND durum = 'Bekliyor'"
+        "CALL yonetici_yorum_durumunu_guncelle(?, ?)"
     );
 
     mysqli_stmt_bind_param(
@@ -58,7 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     );
 
     mysqli_stmt_execute($sorgu);
-    $degisen = mysqli_stmt_affected_rows($sorgu);
+    $degisen = yordamEtkilenenSatir($sorgu);
     mysqli_stmt_close($sorgu);
 
     $_SESSION["yorum_yonetim_mesaji"] = $degisen > 0
@@ -91,34 +88,12 @@ if (!is_string($filtre) ||
     $filtre = "Tümü";
 }
 
-$sql = "SELECT
-            y.id,
-            y.puan,
-            y.yorum,
-            y.durum,
-            y.tarih,
-            k.adsoyad
-        FROM musteri_yorumlari AS y
-        INNER JOIN kullanicilar AS k
-            ON k.id = y.kullanici_id";
-
-if ($filtre !== "Tümü") {
-    $sql .= " WHERE y.durum = ?";
-}
-
-$sql .= " ORDER BY
-          CASE WHEN y.durum = 'Bekliyor' THEN 0 ELSE 1 END,
-          y.tarih DESC, y.id DESC";
-
-$sorgu = mysqli_prepare($baglanti, $sql);
-
-if ($filtre !== "Tümü") {
-    mysqli_stmt_bind_param($sorgu, "s", $filtre);
-}
+$sorgu = mysqli_prepare($baglanti, "CALL yonetici_yorum_listesi(?, ?)");
+mysqli_stmt_bind_param($sorgu, "ss", $filtre, $filtre);
 
 mysqli_stmt_execute($sorgu);
 
-$sonuc = mysqli_stmt_get_result($sorgu);
+$sonuc = yordamSonucu($sorgu);
 $yorumlar = mysqli_fetch_all($sonuc, MYSQLI_ASSOC);
 
 mysqli_stmt_close($sorgu);

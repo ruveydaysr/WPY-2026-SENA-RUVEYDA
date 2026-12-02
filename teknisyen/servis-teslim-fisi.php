@@ -1,16 +1,9 @@
-
 <?php
-session_start();
-require_once("../baglanti.php");
+require_once(__DIR__ . "/../yetki-kontrol.php");
+yetkiKontrol(["teknisyen", "teknik"]);
+require_once(__DIR__ . "/../baglanti.php");
 
-// Yalnızca teknisyen giriş yapabilir
-if (
-    !isset($_SESSION["kullanici_id"]) ||
-    ($_SESSION["rol"] ?? "") !== "teknisyen"
-) {
-    http_response_code(403);
-    exit("Bu sayfaya erişim yetkiniz yok.");
-}
+
 
 $servis_id = filter_input(
     INPUT_GET,
@@ -25,29 +18,7 @@ if (!$servis_id || $servis_id < 1) {
 $teknisyen_id = (int) $_SESSION["kullanici_id"];
 
 // Yalnızca teknisyene atanmış ve tamamlanmış servisler
-$sql = "SELECT
-            s.id,
-            s.cihaz,
-            s.marka,
-            s.model,
-            s.ariza,
-            s.ariza_tespiti,
-            s.yapilan_islem,
-            s.kullanilan_parca,
-            s.parca_ucreti,
-            s.iscilik_ucreti,
-            s.tahmini_ucret,
-            s.ucret_onay_durumu,
-            s.durum,
-            s.tarih,
-            k.adsoyad AS musteri_adi
-        FROM servisler s
-        INNER JOIN kullanicilar k
-            ON s.kullanici_id = k.id
-        WHERE s.id = ?
-          AND s.teknisyen_id = ?
-          AND s.durum IN ('Tamamlandı', 'Teslim Edildi')
-          AND s.ucret_onay_durumu = 'Onaylandı'";
+$sql = "CALL teknisyen_teslim_fisi(?, ?)";
 
 $stmt = mysqli_prepare($baglanti, $sql);
 mysqli_stmt_bind_param(
@@ -58,7 +29,7 @@ mysqli_stmt_bind_param(
 );
 mysqli_stmt_execute($stmt);
 
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 $servis = mysqli_fetch_assoc($sonuc);
 mysqli_stmt_close($stmt);
 

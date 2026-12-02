@@ -1,4 +1,3 @@
-
 <?php
 require_once("baglanti.php");
 mysqli_set_charset($baglanti, "utf8mb4");
@@ -12,12 +11,9 @@ function guvenli($deger) {
 }
 
 // Aktif şubelerin bulunduğu illeri getir
-$ilSorgu = mysqli_query(
+$ilSorgu = yordamSorgula(
     $baglanti,
-    "SELECT DISTINCT il
-     FROM servis_noktalari
-     WHERE durum = 'Aktif'
-     ORDER BY il ASC"
+    "CALL aktif_sube_illeri()"
 );
 
 if (!$ilSorgu) {
@@ -45,17 +41,13 @@ if ($seciliIl !== "" && in_array($seciliIl, $iller, true)) {
 
     $stmt = mysqli_prepare(
         $baglanti,
-        "SELECT id, il, ilce, sube_adi,
-                adres, telefon, calisma_saatleri
-         FROM servis_noktalari
-         WHERE il = ? AND durum = 'Aktif'
-         ORDER BY ilce, sube_adi"
+        "CALL ildeki_aktif_subeler(?)"
     );
 
     mysqli_stmt_bind_param($stmt, "s", $seciliIl);
     mysqli_stmt_execute($stmt);
 
-    $sonuc = mysqli_stmt_get_result($stmt);
+    $sonuc = yordamSonucu($stmt);
 
     while ($satir = mysqli_fetch_assoc($sonuc)) {
         $subeler[] = $satir;

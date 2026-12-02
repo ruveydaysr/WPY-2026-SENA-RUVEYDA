@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["yonetici"]);
@@ -13,12 +12,9 @@ function guvenli($deger) {
     return htmlspecialchars((string) $deger, ENT_QUOTES, "UTF-8");
 }
 
-$sql = "SELECT id, adsoyad, email, telefon, il, durum
-        FROM kullanicilar
-        WHERE rol IN ('teknisyen', 'teknik')
-        ORDER BY il, adsoyad";
+$sql = "CALL yonetici_teknisyen_listesi()";
 
-$sonuc = mysqli_query($baglanti, $sql);
+$sonuc = yordamSorgula($baglanti, $sql);
 $il_mesaji = $_SESSION["il_mesaji"] ?? "";
 unset($_SESSION["il_mesaji"]);
 ?>

@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["yonetici"]);
@@ -42,16 +41,15 @@ try {
     // Yalnızca teknisyen hesaplarını bul
     $sorgu = mysqli_prepare(
         $baglanti,
-        "SELECT rol, durum
-         FROM kullanicilar
-         WHERE id = ?
-         FOR UPDATE"
+        "CALL teknisyen_durum_kilidi(?)"
     );
 
     mysqli_stmt_bind_param($sorgu, "i", $teknisyen_id);
     mysqli_stmt_execute($sorgu);
     mysqli_stmt_bind_result($sorgu, $rol, $eski_durum);
     $bulundu = mysqli_stmt_fetch($sorgu);
+    mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
     mysqli_stmt_close($sorgu);
 
     if (
@@ -79,10 +77,7 @@ try {
 
     $guncelle = mysqli_prepare(
         $baglanti,
-        "UPDATE kullanicilar
-         SET durum = ?
-         WHERE id = ?
-         AND rol IN ('teknisyen', 'teknik')"
+        "CALL yonetici_teknisyen_durumunu_guncelle(?, ?)"
     );
 
     mysqli_stmt_bind_param(

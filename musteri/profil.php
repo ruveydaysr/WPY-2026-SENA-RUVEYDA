@@ -17,14 +17,15 @@ function guvenli($deger) {
 // Müşterinin mevcut bilgileri
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT adsoyad, email, telefon, sifre
-     FROM kullanicilar WHERE id = ?"
+    "CALL musteri_profili(?)"
 );
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
 mysqli_stmt_bind_result($sorgu, $adsoyad, $email, $telefon, $kayitli_sifre);
 $bulundu = mysqli_stmt_fetch($sorgu);
-mysqli_stmt_close($sorgu);
+mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
+    mysqli_stmt_close($sorgu);
 
 if (!$bulundu) {
     $_SESSION = [];
@@ -55,8 +56,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             } else {
                 $sorgu = mysqli_prepare(
                     $baglanti,
-                    "UPDATE kullanicilar SET adsoyad = ?, telefon = ?
-                     WHERE id = ?"
+                    "CALL profil_bilgilerini_guncelle(?, ?, ?)"
                 );
                 mysqli_stmt_bind_param(
                     $sorgu, "ssi", $yeni_ad, $yeni_telefon, $id
@@ -84,7 +84,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $sorgu = mysqli_prepare(
                     $baglanti,
-                    "UPDATE kullanicilar SET sifre = ? WHERE id = ?"
+                    "CALL profil_parolasini_guncelle(?, ?)"
                 );
                 mysqli_stmt_bind_param($sorgu, "si", $hash, $id);
                 mysqli_stmt_execute($sorgu);

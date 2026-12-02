@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -20,15 +19,13 @@ if (!$yorum_id || $yorum_id < 1) {
 
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT id, puan, yorum
-     FROM musteri_yorumlari
-     WHERE id = ? AND kullanici_id = ?"
+    "CALL musterinin_yorum_detayi(?, ?)"
 );
 
 mysqli_stmt_bind_param($sorgu, "ii", $yorum_id, $kullanici_id);
 mysqli_stmt_execute($sorgu);
 
-$sonuc = mysqli_stmt_get_result($sorgu);
+$sonuc = yordamSonucu($sorgu);
 $yorum = mysqli_fetch_assoc($sonuc);
 mysqli_stmt_close($sorgu);
 

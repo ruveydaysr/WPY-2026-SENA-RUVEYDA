@@ -31,9 +31,7 @@ if ($adsoyad === "" || $email === "" || $telefon === "" || $sifre === "") {
 
         $sifreli = password_hash($sifre, PASSWORD_DEFAULT);
 
-        $sql = "INSERT INTO kullanicilar
-                (adsoyad, email, telefon, sifre, rol, durum)
-                VALUES (?, ?, ?, ?, 'musteri', 'aktif')";
+        $sql = "CALL musteri_hesabi_ekle(?, ?, ?, ?)";
 
         $sorgu = mysqli_prepare($baglanti, $sql);
         mysqli_stmt_bind_param(

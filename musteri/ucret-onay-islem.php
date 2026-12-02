@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -11,6 +10,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 // CSRF güvenlik kontrolü
 if (
     !isset($_SESSION["csrf_token"]) ||
+    !is_string($_POST["csrf_token"] ?? null) ||
     !hash_equals(
         $_SESSION["csrf_token"],
         $_POST["csrf_token"] ?? ""
@@ -40,13 +40,7 @@ $musteri_id = (int) $_SESSION["kullanici_id"];
 
 // Yalnızca müşterinin kendi servisini güncelle
 // ve sadece bekleyen teklif için karar ver.
-$sql = "UPDATE servisler
-        SET ucret_onay_durumu = ?,
-            ucret_onay_tarihi = NOW()
-        WHERE id = ?
-          AND kullanici_id = ?
-          AND ucret_onay_durumu = 'Bekliyor'
-          AND tahmini_ucret IS NOT NULL";
+$sql = "CALL musteri_ucret_karari(?, ?, ?)";
 
 $stmt = mysqli_prepare($baglanti, $sql);
 
@@ -63,7 +57,7 @@ if (!mysqli_stmt_execute($stmt)) {
     exit("Ücret onayı kaydedilemedi.");
 }
 
-if (mysqli_stmt_affected_rows($stmt) !== 1) {
+if (yordamEtkilenenSatir($stmt) !== 1) {
     mysqli_stmt_close($stmt);
     exit("Bekleyen teklif bulunamadı veya bu işlem için yetkiniz yok.");
 }

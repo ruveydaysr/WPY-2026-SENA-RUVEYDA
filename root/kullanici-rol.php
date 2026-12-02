@@ -65,12 +65,14 @@ try {
     // Güncellenecek hesabı işlem bitene kadar kilitle.
     $sorgu = mysqli_prepare(
         $baglanti,
-        "SELECT rol FROM kullanicilar WHERE id = ? FOR UPDATE"
+        "CALL hesap_rol_degisim_kilidi(?)"
     );
     mysqli_stmt_bind_param($sorgu, "i", $kullanici_id);
     mysqli_stmt_execute($sorgu);
     mysqli_stmt_bind_result($sorgu, $eski_rol);
     $bulundu = mysqli_stmt_fetch($sorgu);
+    mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
     mysqli_stmt_close($sorgu);
 
     if (!$bulundu || $eski_rol === "root") {
@@ -88,8 +90,7 @@ try {
     if ($eski_rol !== $yeni_rol) {
         $sorgu = mysqli_prepare(
             $baglanti,
-            "UPDATE kullanicilar SET rol = ?
-             WHERE id = ? AND rol <> 'root'"
+            "CALL root_hesap_rolunu_guncelle(?, ?)"
         );
         mysqli_stmt_bind_param($sorgu, "si", $yeni_rol, $kullanici_id);
         mysqli_stmt_execute($sorgu);
@@ -101,10 +102,7 @@ try {
 
         $log = mysqli_prepare(
             $baglanti,
-            "INSERT INTO islem_kayitlari
-             (yapan_kullanici_id, hedef_kullanici_id,
-              islem_turu, eski_deger, yeni_deger)
-             VALUES (?, ?, ?, ?, ?)"
+            "CALL hesap_rol_degisimini_kaydet(?, ?, ?, ?, ?)"
         );
         mysqli_stmt_bind_param(
             $log,

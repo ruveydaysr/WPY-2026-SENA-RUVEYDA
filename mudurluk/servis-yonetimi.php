@@ -16,50 +16,26 @@ if (!in_array($durum, ["", "Bekliyor", "devam", "tamam"], true)) {
     $durum = "";
 }
 
-$kosul = " WHERE (k.adsoyad LIKE ? OR CAST(s.id AS CHAR) = ?)";
-
-if ($durum === "Bekliyor") {
-    $kosul .= " AND s.durum = 'Bekliyor'";
-} elseif ($durum === "devam") {
-    $kosul .= " AND s.durum IN ('İnceleniyor', 'İşlemde', 'Parça Bekliyor')";
-} elseif ($durum === "tamam") {
-    $kosul .= " AND s.durum IN ('Tamamlandı', 'Teslim Edildi')";
-}
-
 $aranan = "%" . $arama . "%";
-$tablolar = " FROM servisler s
-             INNER JOIN kullanicilar k ON s.kullanici_id = k.id";
 
-// Aramaya uyan servis sayısı
-$stmt = mysqli_prepare(
-    $baglanti,
-    "SELECT COUNT(*)" . $tablolar . $kosul
-);
-mysqli_stmt_bind_param($stmt, "ss", $aranan, $arama);
+$stmt = mysqli_prepare($baglanti, "CALL mudur_filtreli_servis_sayisi(?, ?, ?)");
+mysqli_stmt_bind_param($stmt, "sss", $aranan, $arama, $durum);
 mysqli_stmt_execute($stmt);
 mysqli_stmt_bind_result($stmt, $toplam);
 mysqli_stmt_fetch($stmt);
-mysqli_stmt_close($stmt);
+mysqli_stmt_free_result($stmt);
+    while (mysqli_stmt_more_results($stmt) && mysqli_stmt_next_result($stmt)) { mysqli_stmt_free_result($stmt); }
+    mysqli_stmt_close($stmt);
 
 $son_sayfa = max(1, (int) ceil($toplam / $limit));
 $sayfa = min($sayfa, $son_sayfa);
 $baslangic = ($sayfa - 1) * $limit;
 
 // Sayfada gösterilecek servisler
-$sql = "SELECT s.id, k.adsoyad, s.cihaz, s.marka, s.model,
-               s.ariza, s.durum, s.tarih,
-               t.adsoyad AS teknisyen_adi"
-       . $tablolar .
-       " LEFT JOIN kullanicilar t ON s.teknisyen_id = t.id"
-       . $kosul .
-       " ORDER BY s.id DESC LIMIT ? OFFSET ?";
-
-$stmt = mysqli_prepare($baglanti, $sql);
-mysqli_stmt_bind_param(
-    $stmt, "ssii", $aranan, $arama, $limit, $baslangic
-);
+$stmt = mysqli_prepare($baglanti, "CALL mudur_filtreli_servis_listesi(?, ?, ?, ?, ?)");
+mysqli_stmt_bind_param($stmt, "sssii", $aranan, $arama, $durum, $limit, $baslangic);
 mysqli_stmt_execute($stmt);
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 
 function sayfaYolu($sayfa, $arama, $durum) {
     return "/teknik-servis/mudurluk/servis-yonetimi.php?" .

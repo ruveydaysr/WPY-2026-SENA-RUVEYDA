@@ -19,10 +19,7 @@ function yetkiKontrol($izinli_roller) {
 
     $sorgu = mysqli_prepare(
         $baglanti,
-        "SELECT rol, durum
-         FROM kullanicilar
-         WHERE id = ?
-         LIMIT 1"
+        "CALL hesap_rol_ve_durum(?)"
     );
 
     if (!$sorgu) {
@@ -41,6 +38,8 @@ function yetkiKontrol($izinli_roller) {
     mysqli_stmt_bind_result($sorgu, $rol, $durum);
     $bulundu = mysqli_stmt_fetch($sorgu);
 
+    mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
     mysqli_stmt_close($sorgu);
 
     // Pasif veya silinmiş hesabın oturumunu kapat.

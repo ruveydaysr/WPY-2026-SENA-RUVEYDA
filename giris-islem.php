@@ -4,7 +4,7 @@ session_start();
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: giris.php");
+    header("Location: /teknik-servis/giris.php");
     exit();
 }
 
@@ -19,8 +19,7 @@ if ($email === "" || $sifre === "") {
         require_once(__DIR__ . "/baglanti.php");
         mysqli_set_charset($baglanti, "utf8mb4");
 
-        $sql = "SELECT id, sifre, rol, durum
-                FROM kullanicilar WHERE email = ? LIMIT 1";
+        $sql = "CALL giris_hesabi(?)";
 
         $sorgu = mysqli_prepare($baglanti, $sql);
         mysqli_stmt_bind_param($sorgu, "s", $email);
@@ -31,7 +30,9 @@ if ($email === "" || $sifre === "") {
         );
 
         $bulundu = mysqli_stmt_fetch($sorgu);
-        mysqli_stmt_close($sorgu);
+        mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
+    mysqli_stmt_close($sorgu);
 
         if ($bulundu && password_verify($sifre, $kayitli_sifre)) {
            
@@ -56,7 +57,7 @@ $sayfalar = [
                     "rol" => $rol
                 ];
 
-                header("Location: " . $sayfalar[$rol]);
+                header("Location: /teknik-servis/" . $sayfalar[$rol]);
                 exit();
             }
         }
@@ -73,19 +74,19 @@ $sayfalar = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Giriş Sonucu | TeknoServis</title>
-    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="/teknik-servis/style.css?v=2">
 </head>
 <body>
 <header>
     <div class="ust-menu">
-        <a href="index.php" class="logo">
+        <a href="/teknik-servis/index.php" class="logo">
             Tekno<span>Servis</span>
         </a>
 
         <nav>
-            <a href="index.php">Ana Sayfa</a>
-            <a href="kayit.php">Kayıt Ol</a>
-            <a href="giris.php">Giriş Yap</a>
+            <a href="/teknik-servis/index.php">Ana Sayfa</a>
+            <a href="/teknik-servis/kayit.php">Kayıt Ol</a>
+            <a href="/teknik-servis/giris.php">Giriş Yap</a>
         </nav>
     </div>
 </header>
@@ -98,7 +99,7 @@ $sayfalar = [
             <?= htmlspecialchars($mesaj, ENT_QUOTES, "UTF-8") ?>
         </p>
 
-        <a href="giris.php" class="buton">Tekrar Dene</a>
+        <a href="/teknik-servis/giris.php" class="buton">Tekrar Dene</a>
     </section>
 </main>
 

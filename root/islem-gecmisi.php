@@ -19,9 +19,9 @@ $sayfa = filter_input(INPUT_GET, "sayfa", FILTER_VALIDATE_INT);
 $sayfa = max(1, $sayfa ?: 1);
 
 // Toplam işlem sayısı
-$sonuc = mysqli_query(
+$sonuc = yordamSorgula(
     $baglanti,
-    "SELECT COUNT(*) AS toplam FROM islem_kayitlari"
+    "CALL yonetim_islem_sayisi()"
 );
 
 if (!$sonuc) {
@@ -37,20 +37,12 @@ $baslangic = ($sayfa - 1) * $limit;
 // En yeni işlemler önce listelenir.
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT i.id, i.yapan_kullanici_id, i.hedef_kullanici_id,
-            i.islem_turu, i.eski_deger, i.yeni_deger, i.islem_tarihi,
-            yapan.adsoyad AS yapan_ad,
-            hedef.adsoyad AS hedef_ad
-     FROM islem_kayitlari i
-     LEFT JOIN kullanicilar yapan ON i.yapan_kullanici_id = yapan.id
-     LEFT JOIN kullanicilar hedef ON i.hedef_kullanici_id = hedef.id
-     ORDER BY i.islem_tarihi DESC, i.id DESC
-     LIMIT ? OFFSET ?"
+    "CALL yonetim_islem_listesi(?, ?)"
 );
 
 mysqli_stmt_bind_param($sorgu, "ii", $limit, $baslangic);
 mysqli_stmt_execute($sorgu);
-$sonuc = mysqli_stmt_get_result($sorgu);
+$sonuc = yordamSonucu($sorgu);
 ?>
 
 <!DOCTYPE html>

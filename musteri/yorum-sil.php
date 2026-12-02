@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -33,8 +32,7 @@ if (!$yorum_id || $yorum_id < 1) {
 try {
     $sorgu = mysqli_prepare(
         $baglanti,
-        "DELETE FROM musteri_yorumlari
-         WHERE id = ? AND kullanici_id = ?"
+        "CALL musterinin_yorumunu_sil(?, ?)"
     );
 
     mysqli_stmt_bind_param(
@@ -45,7 +43,7 @@ try {
     );
 
     mysqli_stmt_execute($sorgu);
-    $silinen = mysqli_stmt_affected_rows($sorgu);
+    $silinen = yordamEtkilenenSatir($sorgu);
     mysqli_stmt_close($sorgu);
 
     if ($silinen === 0) {

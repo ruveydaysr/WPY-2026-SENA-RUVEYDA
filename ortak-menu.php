@@ -1,4 +1,3 @@
-
 <?php
 // Bu dosyayı çağıran sayfada oturum başlatılmış olmalı.
 $menu_giris = !empty($_SESSION["kullanici_id"]);
@@ -10,13 +9,15 @@ if ($menu_giris && isset($baglanti)) {
 
     $menu_sorgu = mysqli_prepare(
         $baglanti,
-        "SELECT adsoyad FROM kullanicilar WHERE id = ?"
+        "CALL hesap_adi(?)"
     );
 
     mysqli_stmt_bind_param($menu_sorgu, "i", $menu_id);
     mysqli_stmt_execute($menu_sorgu);
     mysqli_stmt_bind_result($menu_sorgu, $menu_ad);
     mysqli_stmt_fetch($menu_sorgu);
+    mysqli_stmt_free_result($menu_sorgu);
+    while (mysqli_stmt_more_results($menu_sorgu) && mysqli_stmt_next_result($menu_sorgu)) { mysqli_stmt_free_result($menu_sorgu); }
     mysqli_stmt_close($menu_sorgu);
 }
 

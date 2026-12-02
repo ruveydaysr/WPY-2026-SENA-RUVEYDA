@@ -45,14 +45,15 @@ try {
     // Hesabın güncel rolünü ve durumunu al.
     $sorgu = mysqli_prepare(
         $baglanti,
-        "SELECT rol, durum FROM kullanicilar
-         WHERE id = ? FOR UPDATE"
+        "CALL hesap_durum_degisim_kilidi(?)"
     );
 
     mysqli_stmt_bind_param($sorgu, "i", $kullanici_id);
     mysqli_stmt_execute($sorgu);
     mysqli_stmt_bind_result($sorgu, $rol, $eski_durum);
     $bulundu = mysqli_stmt_fetch($sorgu);
+    mysqli_stmt_free_result($sorgu);
+    while (mysqli_stmt_more_results($sorgu) && mysqli_stmt_next_result($sorgu)) { mysqli_stmt_free_result($sorgu); }
     mysqli_stmt_close($sorgu);
 
     if (!$bulundu || $rol === "root") {
@@ -79,8 +80,7 @@ try {
 
     $sorgu = mysqli_prepare(
         $baglanti,
-        "UPDATE kullanicilar SET durum = ?
-         WHERE id = ? AND rol <> 'root'"
+        "CALL root_hesap_durumunu_guncelle(?, ?)"
     );
 
     mysqli_stmt_bind_param($sorgu, "si", $yeni_durum, $kullanici_id);
@@ -93,10 +93,7 @@ try {
 
     $log = mysqli_prepare(
         $baglanti,
-        "INSERT INTO islem_kayitlari
-         (yapan_kullanici_id, hedef_kullanici_id,
-          islem_turu, eski_deger, yeni_deger)
-         VALUES (?, ?, ?, ?, ?)"
+        "CALL hesap_durum_degisimini_kaydet(?, ?, ?, ?, ?)"
     );
 
     mysqli_stmt_bind_param(

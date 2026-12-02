@@ -1,4 +1,3 @@
-
 <?php
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
@@ -46,14 +45,7 @@ if (
 
     $stmt = mysqli_prepare(
         $baglanti,
-        "UPDATE servisler
-         SET teslim_durumu = 'Teslim Alındı'
-         WHERE id = ?
-           AND hizmet_turu = 'Elden Teslim'
-           AND (
-               teslim_durumu IS NULL
-               OR teslim_durumu = 'Teslim Bekleniyor'
-           )"
+        "CALL yonetici_teknisyen_atamasini_kaldir(?)"
     );
 
     mysqli_stmt_bind_param($stmt, "i", $servis_id);
@@ -97,22 +89,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         // Elden teslim: aynı ildeki aktif teknisyen
         $stmt = mysqli_prepare(
             $baglanti,
-            "UPDATE servisler AS s
-             INNER JOIN kullanicilar AS k ON k.id = ?
-             SET s.teknisyen_id = k.id
-             WHERE s.id = ?
-               AND k.rol IN ('teknisyen', 'teknik')
-               AND k.durum = 'aktif'
-               AND (
-                   s.hizmet_turu = 'Online'
-                   OR (
-                       s.hizmet_turu = 'Elden Teslim'
-                       AND s.il IS NOT NULL
-                       AND k.il IS NOT NULL
-                       AND TRIM(s.il) <> ''
-                       AND TRIM(s.il) = TRIM(k.il)
-                   )
-               )"
+            "CALL yonetici_teknisyen_ata(?, ?)"
         );
 
         mysqli_stmt_bind_param(
@@ -123,7 +100,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         );
 
         mysqli_stmt_execute($stmt);
-        $degisen = mysqli_stmt_affected_rows($stmt);
+        $degisen = yordamEtkilenenSatir($stmt);
         mysqli_stmt_close($stmt);
 
         if ($degisen > 0) {
@@ -143,11 +120,9 @@ $mesaj = $_SESSION["atama_mesaji"] ?? "";
 unset($_SESSION["atama_mesaji"]);
 
  // ONAY BEKLEYEN MÜŞTERİ YORUMLARI
-$yorumSayisiSonuc = mysqli_query(
+$yorumSayisiSonuc = yordamSorgula(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM musteri_yorumlari
-     WHERE durum = 'Bekliyor'"
+    "CALL bekleyen_yorum_sayisi()"
 );
 
 $bekleyenYorumSayisi = (int) mysqli_fetch_assoc(
@@ -155,30 +130,18 @@ $bekleyenYorumSayisi = (int) mysqli_fetch_assoc(
 )["toplam"];
 
 // GELEN MESAJ SAYISI
-$yeniMesajSonuc = mysqli_query(
+$yeniMesajSonuc = yordamSorgula(
     $baglanti,
-    "SELECT COUNT(*) AS toplam
-     FROM iletisim_mesajlari
-     WHERE durum = 'Yeni'"
+    "CALL yeni_mesaj_sayisi()"
 );
 
 $yeniMesajVeri = mysqli_fetch_assoc($yeniMesajSonuc);
 $yeniMesajSayisi = (int)$yeniMesajVeri["toplam"];
 
 // SERVİS İSTATİSTİKLERİ
-$istatistikSonuc = mysqli_query(
+$istatistikSonuc = yordamSorgula(
     $baglanti,
-    "SELECT
-        COUNT(*) AS toplam,
-        SUM(CASE WHEN teknisyen_id IS NULL THEN 1 ELSE 0 END)
-            AS atama_bekleyen,
-        SUM(CASE WHEN durum IN
-            ('İnceleniyor', 'İşlemde', 'Parça Bekliyor')
-            THEN 1 ELSE 0 END) AS devam_eden,
-        SUM(CASE WHEN durum IN
-            ('Tamamlandı', 'Teslim Edildi')
-            THEN 1 ELSE 0 END) AS tamamlanan
-     FROM servisler"
+    "CALL yonetici_servis_ozeti()"
 );
 
 $istatistik = mysqli_fetch_assoc($istatistikSonuc);
@@ -186,13 +149,9 @@ $istatistik = mysqli_fetch_assoc($istatistikSonuc);
 // AKTİF TEKNİSYENLER
 $teknisyenler = [];
 
-$teknisyenSonuc = mysqli_query(
+$teknisyenSonuc = yordamSorgula(
     $baglanti,
-    "SELECT id, adsoyad, il
-     FROM kullanicilar
-     WHERE rol IN ('teknisyen', 'teknik')
-       AND durum = 'aktif'
-     ORDER BY il, adsoyad"
+    "CALL yonetici_aktif_teknisyenler()"
 );
 
 while ($satir = mysqli_fetch_assoc($teknisyenSonuc)) {
@@ -204,50 +163,19 @@ $aranan_servis = trim((string)($_GET["servis_no"] ?? ""));
 $secilen_il = trim((string)($_GET["il"] ?? ""));
 $secilen_durum = trim((string)($_GET["durum"] ?? ""));
 
-$kosullar = [];
-$parametreler = [];
-$tipler = "";
-
-if ($aranan_servis !== "") {
-    if (ctype_digit($aranan_servis) && (int)$aranan_servis > 0) {
-        $kosullar[] = "s.id = ?";
-        $parametreler[] = (int)$aranan_servis;
-        $tipler .= "i";
-    } else {
-        $kosullar[] = "1 = 0";
-    }
-}
-
-if ($secilen_il !== "") {
-    $kosullar[] = "s.il = ?";
-    $parametreler[] = $secilen_il;
-    $tipler .= "s";
-}
-
-if ($secilen_durum !== "") {
-    $kosullar[] = "s.durum = ?";
-    $parametreler[] = $secilen_durum;
-    $tipler .= "s";
-}
-
-$where = empty($kosullar)
-    ? ""
-    : " WHERE " . implode(" AND ", $kosullar);
-
-// SAYFALAMA
+// Geçersiz servis numarası hiçbir kaydı eşleştirmez.
+$filtre_id = $aranan_servis === "" ? null : max(0, ctype_digit($aranan_servis) ? (int)$aranan_servis : 0);
+$filtre_il = $secilen_il === "" ? null : $secilen_il;
+$filtre_durum = $secilen_durum === "" ? null : $secilen_durum;
 $sayfa_basina = 5;
 
-$toplamSorgu = mysqli_prepare(
-    $baglanti,
-    "SELECT COUNT(*) AS toplam FROM servisler AS s $where"
+$toplamSorgu = mysqli_prepare($baglanti, "CALL yonetici_filtreli_servis_sayisi(?, ?, ?, ?, ?, ?)");
+mysqli_stmt_bind_param(
+    $toplamSorgu, "iissss", $filtre_id, $filtre_id, $filtre_il, $filtre_il,
+    $filtre_durum, $filtre_durum
 );
-
-if ($tipler !== "") {
-    mysqli_stmt_bind_param($toplamSorgu, $tipler, ...$parametreler);
-}
-
 mysqli_stmt_execute($toplamSorgu);
-$toplamSonuc = mysqli_stmt_get_result($toplamSorgu);
+$toplamSonuc = yordamSonucu($toplamSorgu);
 $toplam_kayit = (int)mysqli_fetch_assoc($toplamSonuc)["toplam"];
 mysqli_stmt_close($toplamSorgu);
 
@@ -260,53 +188,15 @@ $sayfa = ($sayfa && $sayfa > 0)
 
 $baslangic = ($sayfa - 1) * $sayfa_basina;
 
-// SERVİS KAYITLARI VE ŞUBE BİLGİLERİ
-$sql = "SELECT
-    s.id,
-    s.il,
-    s.hizmet_turu,
-    s.teslim_durumu,
-    s.servis_noktasi_id,
-    s.cihaz,
-    s.marka,
-    s.model,
-    s.ariza,
-    s.durum,
-    s.tarih,
-    s.teknisyen_id,
-    m.adsoyad AS musteri_adi,
-    m.telefon AS musteri_telefon,
-    t.adsoyad AS teknisyen_adi,
-    sn.sube_adi,
-    sn.ilce AS sube_ilce
-FROM servisler AS s
-LEFT JOIN kullanicilar AS m
-    ON m.id = s.kullanici_id
-LEFT JOIN kullanicilar AS t
-    ON t.id = s.teknisyen_id
-LEFT JOIN servis_noktalari AS sn
-    ON sn.id = s.servis_noktasi_id
-$where
-ORDER BY s.id DESC
-LIMIT ?, ?";
-
-$servisSorgu = mysqli_prepare($baglanti, $sql);
-
-$listeTipler = $tipler . "ii";
-$listeParametreler = array_merge(
-    $parametreler,
-    [$baslangic, $sayfa_basina]
-);
-
+$servisSorgu = mysqli_prepare($baglanti, "CALL yonetici_filtreli_servis_listesi(?, ?, ?, ?, ?, ?, ?, ?)");
 mysqli_stmt_bind_param(
-    $servisSorgu,
-    $listeTipler,
-    ...$listeParametreler
+    $servisSorgu, "iissssii", $filtre_id, $filtre_id, $filtre_il, $filtre_il,
+    $filtre_durum, $filtre_durum, $baslangic, $sayfa_basina
 );
 
 mysqli_stmt_execute($servisSorgu);
 
-$servisSonuc = mysqli_stmt_get_result($servisSorgu);
+$servisSonuc = yordamSonucu($servisSorgu);
 $servisListesi = mysqli_fetch_all($servisSonuc, MYSQLI_ASSOC);
 
 mysqli_stmt_close($servisSorgu);
@@ -665,12 +555,9 @@ mysqli_stmt_close($servisSorgu);
         <option value="">Tüm İller</option>
 
         <?php
-        $ilSonuc = mysqli_query(
+        $ilSonuc = yordamSorgula(
             $baglanti,
-            "SELECT DISTINCT il
-             FROM servisler
-             WHERE il IS NOT NULL AND TRIM(il) <> ''
-             ORDER BY il"
+            "CALL servis_kaydi_illeri()"
         );
 
         while ($ilSatir = mysqli_fetch_assoc($ilSonuc)):

@@ -11,16 +11,11 @@ if (!$id || $id < 1) {
 
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT s.*, k.adsoyad, k.email, k.telefon,
-            t.adsoyad AS teknisyen_adi
-     FROM servisler s
-     INNER JOIN kullanicilar k ON s.kullanici_id = k.id
-     LEFT JOIN kullanicilar t ON s.teknisyen_id = t.id
-     WHERE s.id = ?"
+    "CALL mudur_servis_detayi(?)"
 );
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
-$sonuc = mysqli_stmt_get_result($sorgu);
+$sonuc = yordamSonucu($sorgu);
 $servis = mysqli_fetch_assoc($sonuc);
 mysqli_stmt_close($sorgu);
 
@@ -29,12 +24,9 @@ if (!$servis) {
     exit("Servis kaydı bulunamadı.");
 }
 
-$teknisyenler = mysqli_query(
+$teknisyenler = yordamSorgula(
     $baglanti,
-    "SELECT id, adsoyad FROM kullanicilar
-     WHERE rol IN ('teknisyen', 'teknik')
-       AND durum = 'aktif'
-     ORDER BY adsoyad"
+    "CALL mudur_aktif_teknisyenler()"
 );
 
 if (empty($_SESSION["csrf"])) {

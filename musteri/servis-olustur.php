@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -13,12 +12,9 @@ if (empty($_SESSION["csrf"])) {
 // Aktif servis şubelerini veritabanından getir
 $subeler = [];
 
-$sonuc = mysqli_query(
+$sonuc = yordamSorgula(
     $baglanti,
-    "SELECT id, il, ilce, sube_adi
-     FROM servis_noktalari
-     WHERE durum = 'Aktif'
-     ORDER BY il, ilce, sube_adi"
+    "CALL aktif_sube_secenekleri()"
 );
 
 if (!$sonuc) {

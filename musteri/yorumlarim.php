@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -9,16 +8,13 @@ if (empty($_SESSION["csrf_token"])) {
 }
 $sorgu = mysqli_prepare(
     $baglanti,
-    "SELECT id, puan, yorum, durum, tarih
- FROM musteri_yorumlari
- WHERE kullanici_id = ?
- ORDER BY tarih DESC, id DESC"
+    "CALL musterinin_yorum_listesi(?)"
 );
 
 mysqli_stmt_bind_param($sorgu, "i", $id);
 mysqli_stmt_execute($sorgu);
 
-$sonuc = mysqli_stmt_get_result($sorgu);
+$sonuc = yordamSonucu($sorgu);
 $yorumlar = mysqli_fetch_all($sonuc, MYSQLI_ASSOC);
 mysqli_stmt_close($sorgu);
 

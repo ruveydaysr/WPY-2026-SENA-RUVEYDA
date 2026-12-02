@@ -1,22 +1,11 @@
-
 <?php
-session_start();
-require_once("../baglanti.php");
+require_once(__DIR__ . "/../yetki-kontrol.php");
+yetkiKontrol(["teknisyen", "teknik"]);
+require_once(__DIR__ . "/../baglanti.php");
 
 mysqli_set_charset($baglanti, "utf8mb4");
 
-// Yetki kontrolü
-if (
-    !isset($_SESSION["kullanici_id"]) ||
-    !in_array(
-        $_SESSION["rol"] ?? "",
-        ["teknisyen", "admin"],
-        true
-    )
-) {
-    http_response_code(403);
-    exit("Bu işlemi yapmaya yetkiniz yok.");
-}
+
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
@@ -48,6 +37,9 @@ if (!$id || $id < 1) {
 
 $teknisyen_id = (int)$_SESSION["kullanici_id"];
 
+foreach (["ariza_tespiti", "yapilan_islem", "kullanilan_parca"] as $alan) {
+    if (!is_string($_POST[$alan] ?? "")) exit("Geçersiz form bilgisi.");
+}
 $ariza_tespiti = trim(
     (string)($_POST["ariza_tespiti"] ?? "")
 );
@@ -99,27 +91,15 @@ $tahmini_ucret = round(
     2
 );
 
+if ($tahmini_ucret > 99999999.99) exit("Toplam ücret izin verilen sınırı aşıyor.");
+
 try {
     mysqli_begin_transaction($baglanti);
 
     // Servis kaydını kilitleyerek getir
     $kontrol = mysqli_prepare(
         $baglanti,
-        "SELECT
-            ariza_tespiti,
-            yapilan_islem,
-            kullanilan_parca,
-            parca_ucreti,
-            iscilik_ucreti,
-            durum,
-            tahmini_ucret,
-            ucret_onay_durumu,
-            hizmet_turu,
-            teslim_durumu
-         FROM servisler
-         WHERE id = ?
-           AND teknisyen_id = ?
-         FOR UPDATE"
+        "CALL teknik_islem_servis_kilidi(?, ?)"
     );
 
     mysqli_stmt_bind_param(
@@ -131,7 +111,7 @@ try {
 
     mysqli_stmt_execute($kontrol);
 
-    $sonuc = mysqli_stmt_get_result($kontrol);
+    $sonuc = yordamSonucu($kontrol);
     $eski = mysqli_fetch_assoc($sonuc);
 
     mysqli_stmt_close($kontrol);
@@ -321,26 +301,7 @@ try {
     }
 
     // Servisi güncelle
-    $sql = "
-        UPDATE servisler
-        SET
-            ariza_tespiti = ?,
-            yapilan_islem = ?,
-            kullanilan_parca = ?,
-            parca_ucreti = ?,
-            iscilik_ucreti = ?,
-            durum = ?,
-            tahmini_ucret = ?,
-            ucret_onay_durumu = ?,
-            ucret_onay_tarihi =
-                CASE
-                    WHEN ? = 1
-                    THEN NULL
-                    ELSE ucret_onay_tarihi
-                END
-        WHERE id = ?
-          AND teknisyen_id = ?
-    ";
+    $sql = "CALL teknik_servisi_guncelle(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $stmt = mysqli_prepare($baglanti, $sql);
 
@@ -379,15 +340,7 @@ try {
 
         $gecmis = mysqli_prepare(
             $baglanti,
-            "INSERT INTO servis_islem_gecmisi
-             (
-                 servis_id,
-                 teknisyen_id,
-                 islem_aciklamasi,
-                 eski_durum,
-                 yeni_durum
-             )
-             VALUES (?, ?, ?, ?, ?)"
+            "CALL teknik_islemi_kaydet(?, ?, ?, ?, ?)"
         );
 
         mysqli_stmt_bind_param(

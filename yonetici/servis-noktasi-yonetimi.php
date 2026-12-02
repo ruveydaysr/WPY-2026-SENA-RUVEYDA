@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -72,10 +71,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $hata = "Girilen bilgiler çok uzun.";
             } else {
 
-                $sql = "INSERT INTO servis_noktalari
-                        (il, ilce, sube_adi, adres,
-                         telefon, calisma_saatleri)
-                        VALUES (?, ?, ?, ?, ?, ?)";
+                $sql = "CALL yonetici_sube_ekle(?, ?, ?, ?, ?, ?)";
 
                 $stmt = mysqli_prepare($baglanti, $sql);
 
@@ -122,9 +118,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $stmt = mysqli_prepare(
                     $baglanti,
-                    "UPDATE servis_noktalari
-                     SET durum = ?
-                     WHERE id = ?"
+                    "CALL yonetici_sube_aktifligini_guncelle(?, ?)"
                 );
 
                 if ($stmt) {
@@ -153,10 +147,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 // Şubeleri listele
 $subeler = [];
 
-$sonuc = mysqli_query(
+$sonuc = yordamSorgula(
     $baglanti,
-    "SELECT * FROM servis_noktalari
-     ORDER BY il, ilce, sube_adi"
+    "CALL yonetici_sube_listesi()"
 );
 
 if ($sonuc) {

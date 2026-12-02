@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -38,9 +37,7 @@ try {
     require_once(__DIR__ . "/baglanti.php");
     mysqli_set_charset($baglanti, "utf8mb4");
 
-    $sql = "INSERT INTO musteri_yorumlari
-            (kullanici_id, puan, yorum, durum)
-            VALUES (?, ?, ?, 'Bekliyor')";
+    $sql = "CALL musteri_yorumu_ekle(?, ?, ?)";
 
     $sorgu = mysqli_prepare($baglanti, $sql);
 

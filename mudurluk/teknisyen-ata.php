@@ -36,7 +36,7 @@ try {
     // Servis kaydı mevcut mu?
     $sorgu = mysqli_prepare(
         $baglanti,
-        "SELECT id FROM servisler WHERE id = ?"
+        "CALL servis_kaydi_var_mi(?)"
     );
     mysqli_stmt_bind_param($sorgu, "i", $servis_id);
     mysqli_stmt_execute($sorgu);
@@ -53,28 +53,18 @@ try {
     // Yalnızca aktif teknisyene atama yap.
     $sorgu = mysqli_prepare(
         $baglanti,
-        "UPDATE servisler s
-         INNER JOIN kullanicilar k ON k.id = ?
-         SET s.teknisyen_id = k.id
-         WHERE s.id = ?
-           AND k.rol IN ('teknisyen', 'teknik')
-           AND k.durum = 'aktif'"
+        "CALL mudur_teknisyen_ata(?, ?)"
     );
     mysqli_stmt_bind_param($sorgu, "ii", $teknisyen_id, $servis_id);
     mysqli_stmt_execute($sorgu);
-    $degisen = mysqli_stmt_affected_rows($sorgu);
+    $degisen = yordamEtkilenenSatir($sorgu);
     mysqli_stmt_close($sorgu);
 
     if ($degisen === 0) {
         // Aynı teknisyen zaten atanmış olabilir.
         $sorgu = mysqli_prepare(
             $baglanti,
-            "SELECT s.id
-             FROM servisler s
-             INNER JOIN kullanicilar k ON s.teknisyen_id = k.id
-             WHERE s.id = ? AND k.id = ?
-               AND k.rol IN ('teknisyen', 'teknik')
-               AND k.durum = 'aktif'"
+            "CALL mudur_atamayi_dogrula(?, ?)"
         );
         mysqli_stmt_bind_param($sorgu, "ii", $servis_id, $teknisyen_id);
         mysqli_stmt_execute($sorgu);

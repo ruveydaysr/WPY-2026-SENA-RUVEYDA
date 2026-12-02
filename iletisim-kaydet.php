@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 require_once("baglanti.php");
@@ -45,9 +44,7 @@ if (
 }
 
 // Mesajı veritabanına kaydet
-$sql = "INSERT INTO iletisim_mesajlari
-        (adsoyad, email, konu, mesaj)
-        VALUES (?, ?, ?, ?)";
+$sql = "CALL iletisim_mesaji_ekle(?, ?, ?, ?)";
 
 $stmt = mysqli_prepare($baglanti, $sql);
 

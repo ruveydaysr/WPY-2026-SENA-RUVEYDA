@@ -1,4 +1,3 @@
-
 <?php
 require_once(__DIR__ . "/../yetki-kontrol.php");
 yetkiKontrol(["musteri"]);
@@ -46,9 +45,7 @@ try {
 
     $sorgu = mysqli_prepare(
         $baglanti,
-        "UPDATE musteri_yorumlari
-         SET puan = ?, yorum = ?, durum = 'Bekliyor'
-         WHERE id = ? AND kullanici_id = ?"
+        "CALL musterinin_yorumunu_guncelle(?, ?, ?, ?)"
     );
 
     mysqli_stmt_bind_param(
@@ -61,7 +58,7 @@ try {
     );
 
     mysqli_stmt_execute($sorgu);
-    $etkilenen = mysqli_stmt_affected_rows($sorgu);
+    $etkilenen = yordamEtkilenenSatir($sorgu);
     mysqli_stmt_close($sorgu);
 
     if ($etkilenen === 0) {
@@ -69,8 +66,7 @@ try {
         // Kullanıcıya yanlış başarı mesajı göstermemek için kontrol ediyoruz.
         $kontrol = mysqli_prepare(
             $baglanti,
-            "SELECT id FROM musteri_yorumlari
-             WHERE id = ? AND kullanici_id = ?"
+            "CALL musteri_yorum_sahipligi(?, ?)"
         );
         mysqli_stmt_bind_param($kontrol, "ii", $yorum_id, $kullanici_id);
         mysqli_stmt_execute($kontrol);

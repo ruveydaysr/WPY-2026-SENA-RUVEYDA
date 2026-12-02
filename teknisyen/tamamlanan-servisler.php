@@ -1,16 +1,9 @@
-
 <?php
-session_start();
-require_once("../baglanti.php");
+require_once(__DIR__ . "/../yetki-kontrol.php");
+yetkiKontrol(["teknisyen", "teknik"]);
+require_once(__DIR__ . "/../baglanti.php");
 
-// Teknisyen ve admin yetki kontrolü
-if (
-    !isset($_SESSION["kullanici_id"]) ||
-    !in_array($_SESSION["rol"] ?? "", ["teknisyen", "admin"], true)
-) {
-    http_response_code(403);
-    exit("Bu sayfaya erişim yetkiniz yok.");
-}
+
 
  // Sayfalama ayarları
 $limit = 5;
@@ -23,17 +16,16 @@ $teknisyen_id = (int) $_SESSION["kullanici_id"];
 // Tamamlanan toplam servis sayısını bul
 $sayac = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*)
-     FROM servisler
-     WHERE teknisyen_id = ?
-     AND durum IN ('Tamamlandı', 'Teslim Edildi')"
+    "CALL teknisyen_tamamlanan_servis_sayisi(?)"
 );
 
 mysqli_stmt_bind_param($sayac, "i", $teknisyen_id);
 mysqli_stmt_execute($sayac);
 mysqli_stmt_bind_result($sayac, $toplam_servis);
 mysqli_stmt_fetch($sayac);
-mysqli_stmt_close($sayac);
+mysqli_stmt_free_result($sayac);
+    while (mysqli_stmt_more_results($sayac) && mysqli_stmt_next_result($sayac)) { mysqli_stmt_free_result($sayac); }
+    mysqli_stmt_close($sayac);
 
 // Toplam sayfa sayısını hesapla
 $toplam_sayfa = max(1, (int) ceil($toplam_servis / $limit));
@@ -41,24 +33,7 @@ $sayfa = min($sayfa, $toplam_sayfa);
 $baslangic = ($sayfa - 1) * $limit;
 
 // Seçilen sayfadaki servisleri getir
-$sql = "SELECT
-            servisler.id,
-            kullanicilar.adsoyad,
-            servisler.cihaz,
-            servisler.marka,
-            servisler.model,
-            servisler.ariza,
-            servisler.durum
-        FROM servisler
-        INNER JOIN kullanicilar
-            ON servisler.kullanici_id = kullanicilar.id
-        WHERE servisler.teknisyen_id = ?
-        AND servisler.durum IN (
-            'Tamamlandı',
-            'Teslim Edildi'
-        )
-        ORDER BY servisler.id DESC
-        LIMIT ? OFFSET ?";
+$sql = "CALL teknisyen_tamamlanan_servis_listesi(?, ?, ?)";
 
 $stmt = mysqli_prepare($baglanti, $sql);
 mysqli_stmt_bind_param(
@@ -70,7 +45,7 @@ mysqli_stmt_bind_param(
 );
 
 mysqli_stmt_execute($stmt);
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 
 if (!$sonuc) {
     die("Tamamlanan servis kayıtları alınamadı.");

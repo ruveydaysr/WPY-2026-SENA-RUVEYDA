@@ -19,14 +19,15 @@ $sayfa = max(1, $sayfa ?: 1);
 // Aramaya uyan kullanıcı sayısı
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT COUNT(*) FROM kullanicilar
-     WHERE adsoyad LIKE ? OR email LIKE ?"
+    "CALL root_filtreli_hesap_sayisi(?, ?)"
 );
 mysqli_stmt_bind_param($stmt, "ss", $aranan, $aranan);
 mysqli_stmt_execute($stmt);
 mysqli_stmt_bind_result($stmt, $toplam);
 mysqli_stmt_fetch($stmt);
-mysqli_stmt_close($stmt);
+mysqli_stmt_free_result($stmt);
+    while (mysqli_stmt_more_results($stmt) && mysqli_stmt_next_result($stmt)) { mysqli_stmt_free_result($stmt); }
+    mysqli_stmt_close($stmt);
 
 $son_sayfa = max(1, (int) ceil($toplam / $limit));
 $sayfa = min($sayfa, $son_sayfa);
@@ -35,16 +36,13 @@ $baslangic = ($sayfa - 1) * $limit;
 // Kullanıcı listesi
 $stmt = mysqli_prepare(
     $baglanti,
-    "SELECT id, adsoyad, email, telefon, rol, durum
-     FROM kullanicilar
-     WHERE adsoyad LIKE ? OR email LIKE ?
-     ORDER BY id DESC LIMIT ? OFFSET ?"
+    "CALL root_filtreli_hesap_listesi(?, ?, ?, ?)"
 );
 mysqli_stmt_bind_param(
     $stmt, "ssii", $aranan, $aranan, $limit, $baslangic
 );
 mysqli_stmt_execute($stmt);
-$sonuc = mysqli_stmt_get_result($stmt);
+$sonuc = yordamSonucu($stmt);
 
 $roller = [
     "musteri" => "Müşteri",
