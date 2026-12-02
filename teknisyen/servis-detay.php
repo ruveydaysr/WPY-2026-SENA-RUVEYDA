@@ -54,15 +54,14 @@ if (!$servis) {
 $online_mi = $servis["hizmet_turu"] === "Online";
 
 // İşlem geçmişi
-$gecmis_sql = "CALL teknik_islem_gecmisi(?, ?)";
+$gecmis_sql = "CALL teknik_islem_gecmisi(?)";
 
 $gecmis_stmt = mysqli_prepare($baglanti, $gecmis_sql);
 
 mysqli_stmt_bind_param(
     $gecmis_stmt,
-    "ii",
-    $id,
-    $teknisyen_id
+    "i",
+    $id
 );
 
 mysqli_stmt_execute($gecmis_stmt);
